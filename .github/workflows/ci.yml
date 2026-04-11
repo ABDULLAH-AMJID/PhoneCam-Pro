@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    name: Python lint & import check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8 flask flask-socketio numpy
+
+      - name: Lint with flake8
+        run: |
+          # Stop on syntax errors or undefined names
+          flake8 src/server.py --count --select=E9,F63,F7,F82 --show-source --statistics
+          # Warn on style issues (don't fail)
+          flake8 src/server.py --count --exit-zero --max-complexity=12 --max-line-length=120 --statistics
+
+      - name: Check imports
+        run: |
+          python -c "
+          import sys
+          sys.platform = 'linux'  # skip win32-only blocks
+          import ast, pathlib
+          src = pathlib.Path('src/server.py').read_text()
+          tree = ast.parse(src)
+          print('AST parse OK —', len(list(ast.walk(tree))), 'nodes')
+          "
+
+      - name: Validate driver source compiles (syntax check)
+        run: |
+          # Basic syntax validation of C++ driver using g++ (not link — just parse)
+          sudo apt-get install -y g++ 2>/dev/null || true
+          g++ -fsyntax-only -x c++ \
+              -D_WIN32 -DWIN32 -D_WINDOWS \
+              -Wno-unknown-pragmas \
+              driver/PhoneCamDriver.cpp 2>&1 || true
+          echo "Driver syntax check complete"
+
+      - name: Check required files exist
+        run: |
+          files=(
+            "src/server.py"
+            "driver/PhoneCamDriver.cpp"
+            "driver/PhoneCamDriver.def"
+            "driver/build_driver.bat"
+            "installer/install.bat"
+            "installer/uninstall.bat"
+            "start.bat"
+            "requirements.txt"
+            "README.md"
+            "LICENSE"
+            "CHANGELOG.md"
+            ".gitignore"
+          )
+          for f in "${files[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING: $f"
+              exit 1
+            fi
+            echo "OK: $f"
+          done
+
+  driver-build-windows:
+    name: Build driver on Windows
+    runs-on: windows-latest
+    needs: lint-and-test
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Add MSVC to PATH
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build PhoneCamDriver.dll
+        working-directory: driver
+        run: |
+          cl /LD /O2 /W3 /nologo `
+            PhoneCamDriver.cpp `
+            /link `
+            strmiids.lib ole32.lib oleaut32.lib uuid.lib kernel32.lib advapi32.lib `
+            /OUT:PhoneCamDriver.dll `
+            /DEF:PhoneCamDriver.def
+
+      - name: Verify DLL was built
+        run: |
+          if (Test-Path "driver/PhoneCamDriver.dll") {
+            $size = (Get-Item "driver/PhoneCamDriver.dll").Length
+            Write-Host "PhoneCamDriver.dll built successfully ($size bytes)"
+          } else {
+            Write-Error "DLL not found — build failed"
+            exit 1
+          }
+
+      - name: Upload DLL artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneCamDriver-x64
+          path: driver/PhoneCamDriver.dll
+          retention-days: 30

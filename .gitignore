@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.dll
+!driver/PhoneCamDriver.dll
+*.obj
+*.exp
+*.lib
+*.pdb
+*.ilk
+.env
+.venv
+venv/
+*.log
+snapshots/
+.DS_Store
+Thumbs.db
+*.zip

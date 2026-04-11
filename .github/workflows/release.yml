@@ -1,0 +1,80 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build driver + create GitHub Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build PhoneCamDriver.dll
+        working-directory: driver
+        run: |
+          cl /LD /O2 /W3 /nologo `
+            PhoneCamDriver.cpp `
+            /link `
+            strmiids.lib ole32.lib oleaut32.lib uuid.lib kernel32.lib advapi32.lib `
+            /OUT:PhoneCamDriver.dll `
+            /DEF:PhoneCamDriver.def
+
+      - name: Get version from tag
+        id: version
+        run: echo "VERSION=$($env:GITHUB_REF -replace 'refs/tags/','')" >> $env:GITHUB_OUTPUT
+
+      - name: Copy pre-built DLL into release zip
+        run: |
+          # Include the built DLL so users don't need Visual Studio
+          Copy-Item driver/PhoneCamDriver.dll driver/PhoneCamDriver.dll -Force
+
+      - name: Create release ZIP
+        run: |
+          $ver = "${{ steps.version.outputs.VERSION }}"
+          $zipName = "PhoneCamPro-$ver-Windows.zip"
+          Compress-Archive -Path `
+            src, driver, installer, assets, start.bat, requirements.txt, README.md, LICENSE, CHANGELOG.md `
+            -DestinationPath $zipName
+          echo "ZIP_NAME=$zipName" >> $env:GITHUB_OUTPUT
+        id: zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "PhoneCam Pro ${{ steps.version.outputs.VERSION }}"
+          body: |
+            ## PhoneCam Pro ${{ steps.version.outputs.VERSION }}
+
+            ### What's new
+            See [CHANGELOG.md](CHANGELOG.md) for full details.
+
+            ### Installation (no Visual Studio needed)
+            1. Download `PhoneCamPro-${{ steps.version.outputs.VERSION }}-Windows.zip`
+            2. Extract it
+            3. Right-click `installer\install.bat` → **Run as administrator**
+            4. Double-click `start.bat`
+            5. Open the phone URL on your phone browser
+            6. In Teams/Zoom/WhatsApp → Camera → **PhoneCam Pro Virtual Camera** ✅
+
+            ### Requirements
+            - Windows 10 or 11
+            - Python 3.8+ (with "Add to PATH" checked)
+            - Same WiFi network for phone and PC (or USB tethering)
+
+            > The pre-built `PhoneCamDriver.dll` is included — no Visual Studio required.
+          files: "PhoneCamPro-${{ steps.version.outputs.VERSION }}-Windows.zip"
+          draft: false
+          prerelease: false
