@@ -9,7 +9,7 @@
 [![Python](https://img.shields.io/badge/Python-3.8%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
 [![Windows](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=flat-square&logo=windows&logoColor=white)](https://microsoft.com/windows)
 [![License](https://img.shields.io/badge/License-MIT-4fffb0?style=flat-square)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/yourusername/PhoneCam-Pro?style=flat-square&color=4fffb0)](https://github.com/yourusername/PhoneCam-Pro/stargazers)
+[![Stars](https://img.shields.io/github/stars/ABDULLAH-AMJID/PhoneCam-Pro?style=flat-square&color=4fffb0)](https://github.com/ABDULLAH-AMJID/PhoneCam-Pro/stargazers)
 
 [**How It Works**](#-how-it-works) · [**Quick Start**](#-quick-start) · [**Screenshots**](#-screenshots) · [**Troubleshooting**](#-troubleshooting)
 
@@ -109,7 +109,7 @@ Every other solution (DroidCam, EpocCam, iVCam) requires you to install **their*
 ### Step 1 — Clone
 
 ```bash
-git clone https://github.com/yourusername/PhoneCam-Pro.git
+git clone https://github.com/ABDULLAH-AMJID/PhoneCam-Pro.git
 cd PhoneCam-Pro
 ```
 
